@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: stt-collector-backend
+    runtime: docker
+    plan: free
+    envVars:
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        value: stt-dataset
+      - key: ALLOWED_ORIGIN
+        sync: false

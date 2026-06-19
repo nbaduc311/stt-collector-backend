@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thu thập dữ liệu giọng nói - STT Dataset</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #181b24;
+    --border: #2a2e3a;
+    --text: #e7e9ee;
+    --muted: #9aa0ad;
+    --accent: #5b8def;
+    --accent-dark: #3f6fd1;
+    --danger: #e0556f;
+    --success: #38c172;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 60px;
+  }
+  .container { width: 100%; max-width: 640px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  input[type="text"], input[type="number"] {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #11141c;
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+  }
+  input:focus { border-color: var(--accent); }
+
+  button {
+    border: none;
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.05s ease, opacity 0.2s;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-primary { background: var(--accent); color: white; width: 100%; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-dark); }
+
+  .btn-record {
+    background: var(--danger);
+    color: white;
+    width: 100%;
+    padding: 16px;
+    font-size: 17px;
+    border-radius: 50px;
+  }
+  .btn-record.recording { background: #b13e52; animation: pulse 1.2s infinite; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(224,85,111,0.5); }
+    70% { box-shadow: 0 0 0 14px rgba(224,85,111,0); }
+    100% { box-shadow: 0 0 0 0 rgba(224,85,111,0); }
+  }
+
+  .sentence-box {
+    background: #11141c;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    font-size: 19px;
+    line-height: 1.5;
+    text-align: center;
+    margin: 16px 0;
+  }
+
+  .progress-wrap { margin: 14px 0; }
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .progress-bar-bg {
+    height: 8px;
+    background: var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: var(--success);
+    width: 0%;
+    transition: width 0.25s ease;
+  }
+
+  .sentence-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+  .sentence-tab {
+    flex: 1;
+    text-align: center;
+    padding: 10px;
+    border-radius: 8px;
+    background: #11141c;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .sentence-tab.active { border-color: var(--accent); color: var(--accent); background: rgba(91,141,239,0.08); }
+  .sentence-tab.done { border-color: var(--success); color: var(--success); }
+
+  .status { font-size: 14px; text-align: center; margin-top: 10px; min-height: 20px; }
+  .status.ok { color: var(--success); }
+  .status.err { color: var(--danger); }
+
+  .hidden { display: none !important; }
+
+  .footer-link { text-align: center; margin-top: 24px; }
+  .footer-link a { color: var(--muted); font-size: 13px; text-decoration: none; }
+  .footer-link a:hover { color: var(--accent); }
+
+  audio { width: 100%; margin-top: 10px; }
+
+  .warn-box {
+    background: rgba(224,85,111,0.1);
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🎙️ Thu thập dữ liệu giọng nói</h1>
+  <div class="subtitle">Đọc đúng câu hiển thị, ghi âm rồi gửi lên server</div>
+
+  <div class="warn-box hidden" id="server-warming-msg">
+    ⏳ Server đang khởi động (free tier ngủ khi không dùng), vui lòng đợi khoảng 30-60 giây rồi thử lại...
+  </div>
+
+  <!-- BƯỚC 1: NHẬP THÔNG TIN -->
+  <div class="card" id="setup-card">
+    <label for="name-input">Tên người ghi âm</label>
+    <input type="text" id="name-input" placeholder="VD: Nguyễn Văn A">
+
+    <div style="height:14px"></div>
+
+    <label for="repeat-input">Số lần ghi âm mỗi câu</label>
+    <input type="number" id="repeat-input" value="10" min="1" max="100">
+
+    <div style="height:16px"></div>
+    <button class="btn-primary" id="start-btn">Bắt đầu thu âm</button>
+  </div>
+
+  <!-- BƯỚC 2: GHI ÂM -->
+  <div class="card hidden" id="record-card">
+    <div class="sentence-tabs" id="sentence-tabs"></div>
+
+    <div class="sentence-box" id="sentence-text"></div>
+
+    <div class="progress-wrap">
+      <div class="progress-label">
+        <span id="progress-text">0 / 0 lần</span>
+        <span id="person-name-label"></span>
+      </div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill"></div></div>
+    </div>
+
+    <button class="btn-record" id="record-btn">⏺ Nhấn để ghi âm</button>
+    <audio id="preview-audio" class="hidden" controls></audio>
+
+    <div class="status" id="status-msg"></div>
+  </div>
+
+  <div class="footer-link"><a href="./admin.html">Xem dữ liệu đã thu (admin)</a></div>
+</div>
+
+<script src="./config.js"></script>
+<script>
+let SENTENCES = [];
+let personName = "";
+let repeatTarget = 10;
+let currentSentenceIndex = 0;
+let counts = [];
+
+let mediaRecorder = null;
+let audioChunks = [];
+let isRecording = false;
+let lastBlobUrl = null;
+
+const setupCard = document.getElementById("setup-card");
+const recordCard = document.getElementById("record-card");
+const nameInput = document.getElementById("name-input");
+const repeatInput = document.getElementById("repeat-input");
+const startBtn = document.getElementById("start-btn");
+const sentenceTabsEl = document.getElementById("sentence-tabs");
+const sentenceTextEl = document.getElementById("sentence-text");
+const progressTextEl = document.getElementById("progress-text");
+const progressFillEl = document.getElementById("progress-fill");
+const personNameLabel = document.getElementById("person-name-label");
+const recordBtn = document.getElementById("record-btn");
+const previewAudio = document.getElementById("preview-audio");
+const statusMsg = document.getElementById("status-msg");
+const warmingMsg = document.getElementById("server-warming-msg");
+
+async function loadSentences() {
+  startBtn.disabled = true;
+  startBtn.textContent = "Đang kết nối server...";
+  warmingMsg.classList.remove("hidden");
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/sentences`);
+    const data = await res.json();
+    SENTENCES = data.sentences;
+    counts = SENTENCES.map(() => 0);
+    warmingMsg.classList.add("hidden");
+  } catch (err) {
+    statusMsg.textContent = "Không kết nối được server, thử lại sau vài giây.";
+    statusMsg.className = "status err";
+  } finally {
+    startBtn.disabled = false;
+    startBtn.textContent = "Bắt đầu thu âm";
+  }
+}
+loadSentences();
+
+function renderTabs() {
+  sentenceTabsEl.innerHTML = "";
+  SENTENCES.forEach((_, idx) => {
+    const tab = document.createElement("div");
+    tab.className = "sentence-tab";
+    if (idx === currentSentenceIndex) tab.classList.add("active");
+    if (counts[idx] >= repeatTarget) tab.classList.add("done");
+    tab.textContent = `Câu ${idx + 1} (${counts[idx]}/${repeatTarget})`;
+    tab.onclick = () => {
+      currentSentenceIndex = idx;
+      renderAll();
+    };
+    sentenceTabsEl.appendChild(tab);
+  });
+}
+
+function renderAll() {
+  renderTabs();
+  sentenceTextEl.textContent = SENTENCES[currentSentenceIndex];
+  progressTextEl.textContent = `${counts[currentSentenceIndex]} / ${repeatTarget} lần`;
+  personNameLabel.textContent = personName;
+  const pct = Math.min(100, (counts[currentSentenceIndex] / repeatTarget) * 100);
+  progressFillEl.style.width = pct + "%";
+}
+
+startBtn.onclick = async () => {
+  const name = nameInput.value.trim();
+  const repeat = parseInt(repeatInput.value, 10);
+  if (!name) {
+    alert("Vui lòng nhập tên người ghi âm");
+    return;
+  }
+  if (!repeat || repeat < 1) {
+    alert("Số lần ghi âm không hợp lệ");
+    return;
+  }
+  if (SENTENCES.length === 0) {
+    await loadSentences();
+    if (SENTENCES.length === 0) {
+      alert("Chưa kết nối được server, vui lòng thử lại.");
+      return;
+    }
+  }
+  personName = name;
+  repeatTarget = repeat;
+  setupCard.classList.add("hidden");
+  recordCard.classList.remove("hidden");
+  renderAll();
+};
+
+async function startRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+    mediaRecorder.onstop = onRecordingStop;
+    mediaRecorder.start();
+    isRecording = true;
+    recordBtn.textContent = "⏹ Nhấn để dừng";
+    recordBtn.classList.add("recording");
+    statusMsg.textContent = "";
+    statusMsg.className = "status";
+  } catch (err) {
+    statusMsg.textContent = "Không truy cập được micro: " + err.message;
+    statusMsg.className = "status err";
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder && isRecording) {
+    mediaRecorder.stop();
+    mediaRecorder.stream.getTracks().forEach((t) => t.stop());
+    isRecording = false;
+    recordBtn.textContent = "⏺ Nhấn để ghi âm";
+    recordBtn.classList.remove("recording");
+  }
+}
+
+async function onRecordingStop() {
+  const blob = new Blob(audioChunks, { type: "audio/webm" });
+  if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+  lastBlobUrl = URL.createObjectURL(blob);
+  previewAudio.src = lastBlobUrl;
+  previewAudio.classList.remove("hidden");
+
+  await uploadRecording(blob);
+}
+
+async function uploadRecording(blob) {
+  statusMsg.textContent = "Đang gửi lên server...";
+  statusMsg.className = "status";
+  recordBtn.disabled = true;
+
+  const takeNumber = counts[currentSentenceIndex] + 1;
+  const formData = new FormData();
+  formData.append("name", personName);
+  formData.append("sentence_index", currentSentenceIndex);
+  formData.append("take_number", takeNumber);
+  formData.append("audio", blob, "recording.webm");
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/upload`, { method: "POST", body: formData });
+    const data = await res.json();
+    if (data.ok) {
+      counts[currentSentenceIndex] += 1;
+      statusMsg.textContent = "Đã lưu lần " + takeNumber + " ✓";
+      statusMsg.className = "status ok";
+      renderAll();
+      maybeAutoAdvance();
+    } else {
+      statusMsg.textContent = "Lỗi: " + data.error;
+      statusMsg.className = "status err";
+    }
+  } catch (err) {
+    statusMsg.textContent = "Lỗi kết nối server: " + err.message;
+    statusMsg.className = "status err";
+  } finally {
+    recordBtn.disabled = false;
+  }
+}
+
+function maybeAutoAdvance() {
+  if (counts[currentSentenceIndex] >= repeatTarget) {
+    const nextIdx = SENTENCES.findIndex((_, i) => counts[i] < repeatTarget);
+    if (nextIdx !== -1) {
+      setTimeout(() => {
+        currentSentenceIndex = nextIdx;
+        renderAll();
+      }, 600);
+    } else {
+      setTimeout(() => {
+        statusMsg.textContent = "🎉 Đã hoàn thành tất cả các câu! Cảm ơn bạn.";
+        statusMsg.className = "status ok";
+      }, 600);
+    }
+  }
+}
+
+recordBtn.onclick = () => {
+  if (isRecording) {
+    stopRecording();
+  } else {
+    startRecording();
+  }
+};
+</script>
+</body>
+</html>

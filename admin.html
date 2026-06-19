@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin - Dữ liệu thu âm</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #181b24;
+    --border: #2a2e3a;
+    --text: #e7e9ee;
+    --muted: #9aa0ad;
+    --accent: #5b8def;
+    --success: #38c172;
+    --danger: #e0556f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px 16px 60px;
+  }
+  .container { max-width: 800px; margin: 0 auto; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+
+  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+
+  button.btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  a.back { color: var(--muted); font-size: 13px; text-decoration: none; }
+  a.back:hover { color: var(--accent); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  th, td {
+    text-align: left;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  th { color: var(--muted); font-weight: 600; background: #11141c; }
+  tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    background: rgba(56,193,114,0.12);
+    color: var(--success);
+  }
+  .badge.low { background: rgba(224,85,111,0.12); color: var(--danger); }
+
+  .empty, .loading, .error { color: var(--muted); text-align: center; padding: 40px 0; }
+  .error { color: var(--danger); }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="top-bar">
+    <div>
+      <h1>📊 Dữ liệu đã thu</h1>
+      <div class="subtitle">Tổng hợp số lượt ghi âm theo từng người</div>
+    </div>
+    <button class="btn" id="refresh-btn">🔄 Làm mới</button>
+  </div>
+
+  <div id="content">
+    <div class="loading">Đang tải dữ liệu...</div>
+  </div>
+
+  <div style="margin-top:20px;">
+    <a class="back" href="./index.html">← Quay lại trang thu âm</a>
+  </div>
+</div>
+
+<script src="./config.js"></script>
+<script>
+const contentEl = document.getElementById("content");
+const refreshBtn = document.getElementById("refresh-btn");
+
+async function loadStats() {
+  contentEl.innerHTML = '<div class="loading">Đang tải dữ liệu... (server free tier có thể mất 30-60s để khởi động)</div>';
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/stats`);
+    const data = await res.json();
+    if (!data.ok) {
+      contentEl.innerHTML = `<div class="error">Lỗi: ${data.error}</div>`;
+      return;
+    }
+    render(data.sentences, data.people);
+  } catch (err) {
+    contentEl.innerHTML = `<div class="error">Không kết nối được server: ${err.message}</div>`;
+  }
+}
+
+function render(sentences, people) {
+  const personNames = Object.keys(people);
+  if (personNames.length === 0) {
+    contentEl.innerHTML = '<div class="empty">Chưa có dữ liệu nào được thu thập.</div>';
+    return;
+  }
+
+  let html = '<table><thead><tr><th>Người ghi âm</th>';
+  sentences.forEach((_, i) => { html += `<th>Câu ${i + 1}</th>`; });
+  html += '</tr></thead><tbody>';
+
+  personNames.forEach((person) => {
+    html += `<tr><td>${escapeHtml(person)}</td>`;
+    sentences.forEach((_, i) => {
+      const c = people[person][i] || 0;
+      const cls = c === 0 ? 'badge low' : 'badge';
+      html += `<td><span class="${cls}">${c} lần</span></td>`;
+    });
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+  contentEl.innerHTML = html;
+}
+
+function escapeHtml(s) {
+  const div = document.createElement("div");
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+refreshBtn.onclick = loadStats;
+loadStats();
+</script>
+</body>
+</html>
